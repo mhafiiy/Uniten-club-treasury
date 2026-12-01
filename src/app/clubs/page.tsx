@@ -1,6 +1,6 @@
 import { CLUB_CATEGORIES } from '@/lib/club-categories'
 import { registerClub } from './actions'
-import { assignMember } from './membership-actions'
+import { assignMember, changeMember } from './membership-actions'
 import { redirect } from 'next/navigation'
 import AppShell from '@/components/app-shell'
 import { createClient } from '@/lib/supabase/server'
@@ -29,6 +29,8 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
     : !membershipError && ids.length
       ? await supabase.from('clubs').select('id, name, category').in('id', ids).order('name')
       : { data: [], error: null }
+  const directory = admin ? await supabase.rpc('list_treasury_members') : { data: [], error: null }
+  const memberRows = (directory.data ?? []) as { membership_id: string; club_id: string; email: string; role: string }[]
   const { data: transactions, error: transactionError, count } = await supabase.from('transactions')
     .select('club_name, amount, type', { count: 'exact' }).is('voided_at', null)
   const incomplete = !!transactionError || count === null || count !== (transactions ?? []).length
@@ -55,11 +57,32 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
             <label className="flex flex-col gap-1 text-sm">Confirmed account email<input name="email" type="email" required maxLength={254} className="rounded-md border bg-background px-3 py-2" /></label>
             <label className="flex flex-col gap-1 text-sm">Club<select name="club_id" required defaultValue="" className="rounded-md border bg-background px-3 py-2"><option value="" disabled>Select club</option>{(clubs ?? []).map(club => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
             <label className="flex flex-col gap-1 text-sm">Role<select name="role" required defaultValue="" className="rounded-md border bg-background px-3 py-2"><option value="" disabled>Select role</option><option value="treasurer">Treasurer — transaction management</option><option value="auditor">Auditor — read only</option><option value="viewer">Viewer — read only</option></select></label>
-            <p className="text-xs text-muted-foreground">Verify the member&apos;s identity and club appointment before assigning access. Assignments are audited. Role changes and removal are not yet available.</p>
+            <p className="text-xs text-muted-foreground">Verify the member&apos;s identity and club appointment before assigning access. Assignments are audited.</p>
             <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Assign Member</button>
           </form>
         </details>}
-        {admin && membership && <p role="status" className="rounded-lg border p-3 text-sm">{membership === 'success' ? 'Membership assigned successfully.' : membership === 'duplicate' ? 'This account already has a membership in the selected club.' : membership === 'invalid' ? 'Enter a valid email, club and role.' : 'Assignment could not be completed. Verify the confirmed account and try again.'}</p>}
+        {admin && membership && <p role="status" className="rounded-lg border p-3 text-sm">{membership === 'updated' ? 'Membership updated successfully.' : membership === 'success' ? 'Membership assigned successfully.' : membership === 'duplicate' ? 'This account already has a membership in the selected club.' : membership === 'invalid' ? 'Enter a valid email, club and role.' : 'Assignment could not be completed. Verify the confirmed account and try again.'}</p>}
+        {admin && !clubError && <details className="rounded-xl border bg-card p-4">
+          <summary className="cursor-pointer font-medium">Manage Club Members</summary>
+          <div className="mt-4 space-y-4">
+            {directory.error ? <p role="alert" className="text-sm text-destructive">Membership directory unavailable.</p> : memberRows.length === 0 ? <p className="text-sm text-muted-foreground">No manageable club memberships.</p> : memberRows.map(member => <section key={member.membership_id} className="space-y-3 rounded-lg border p-3">
+              <p className="break-all font-medium">{member.email}</p>
+              <p className="text-sm text-muted-foreground">{(clubs ?? []).find(c => c.id === member.club_id)?.name ?? 'Unknown club'} — {member.role}</p>
+              <form action={changeMember} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="membership_id" value={member.membership_id} />
+                <input type="hidden" name="operation" value="change" />
+                <label className="flex flex-col gap-1 text-sm">New role<select name="role" defaultValue={member.role} className="rounded-md border bg-background px-3 py-2"><option value="treasurer">Treasurer</option><option value="auditor">Auditor</option><option value="viewer">Viewer</option></select></label>
+                <button className="rounded-md border px-3 py-2 text-sm">Save role</button>
+              </form>
+              <form action={changeMember} className="flex flex-wrap items-center gap-3 border-t pt-3">
+                <input type="hidden" name="membership_id" value={member.membership_id} />
+                <input type="hidden" name="operation" value="remove" />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm_remove" value="yes" required /> Confirm revocation of club access</label>
+                <button className="rounded-md border px-3 py-2 text-sm text-destructive">Remove membership</button>
+              </form>
+            </section>)}
+          </div>
+        </details>}
         <form action="/clubs" className="flex flex-wrap items-end gap-3">
           <label className="flex flex-1 flex-col gap-1 text-sm">Search clubs<input name="q" defaultValue={search} maxLength={100} type="search" placeholder="Club name or category" className="rounded-md border bg-background px-3 py-2" /></label>
           <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Search</button>
@@ -85,7 +108,7 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
           })}
         </div>
         {!membershipError && !clubError && !visible.length && <p className="rounded-lg border p-8 text-center text-sm text-muted-foreground">No matching authorised clubs.</p>}
-        <p className="text-xs text-muted-foreground">Totals include only transactions visible under your existing permissions, reconcile confirmed historical club names, and exclude voided entries. Historical names remain unchanged in transaction records. Membership role changes and removal are not enabled in this release.</p>
+        <p className="text-xs text-muted-foreground">Totals include only transactions visible under your existing permissions, reconcile confirmed historical club names, and exclude voided entries. Historical names remain unchanged in transaction records. Administrator and legacy president memberships are protected from these controls.</p>
       </main>
     </AppShell>
   )
