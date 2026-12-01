@@ -55,7 +55,7 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
             <label className="flex flex-col gap-1 text-sm">Confirmed account email<input name="email" type="email" required maxLength={254} className="rounded-md border bg-background px-3 py-2" /></label>
             <label className="flex flex-col gap-1 text-sm">Club<select name="club_id" required defaultValue="" className="rounded-md border bg-background px-3 py-2"><option value="" disabled>Select club</option>{(clubs ?? []).map(club => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
             <label className="flex flex-col gap-1 text-sm">Role<select name="role" required defaultValue="" className="rounded-md border bg-background px-3 py-2"><option value="" disabled>Select role</option><option value="treasurer">Treasurer — transaction management</option><option value="auditor">Auditor — read only</option><option value="viewer">Viewer — read only</option></select></label>
-            <p className="text-xs text-muted-foreground">Verify the member's identity and club appointment before assigning access. Assignments are audited. Role changes and removal are not yet available.</p>
+            <p className="text-xs text-muted-foreground">Verify the member&apos;s identity and club appointment before assigning access. Assignments are audited. Role changes and removal are not yet available.</p>
             <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Assign Member</button>
           </form>
         </details>}
