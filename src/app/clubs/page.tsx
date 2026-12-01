@@ -1,5 +1,6 @@
 import { CLUB_CATEGORIES } from '@/lib/club-categories'
 import { registerClub } from './actions'
+import { assignMember } from './membership-actions'
 import { redirect } from 'next/navigation'
 import AppShell from '@/components/app-shell'
 import { createClient } from '@/lib/supabase/server'
@@ -13,8 +14,8 @@ function canonicalName(name: string | null) {
   return name
 }
 
-export default async function ClubsPage({ searchParams }: { searchParams: Promise<{ q?: string; registration?: string }> }) {
-  const { q, registration } = await searchParams
+export default async function ClubsPage({ searchParams }: { searchParams: Promise<{ q?: string; registration?: string; membership?: string }> }) {
+  const { q, registration, membership } = await searchParams
   const search = typeof q === 'string' ? q.trim().slice(0, 100) : ''
   const supabase = await createClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -48,6 +49,17 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
           </form>
         </details>}
         {registration && <p role="status" className="rounded-lg border p-3 text-sm">{registration === 'success' ? 'Club registered successfully.' : registration === 'duplicate' ? 'A club with this name already exists.' : registration === 'invalid' ? 'Enter a valid name and category.' : registration === 'denied' ? 'Administrator access required.' : 'Registration could not be completed.'}</p>}
+        {admin && !clubError && <details className="rounded-xl border bg-card p-4">
+          <summary className="cursor-pointer font-medium">+ Assign Club Member</summary>
+          <form action={assignMember} className="mt-4 space-y-4">
+            <label className="flex flex-col gap-1 text-sm">Confirmed account email<input name="email" type="email" required maxLength={254} className="rounded-md border bg-background px-3 py-2" /></label>
+            <label className="flex flex-col gap-1 text-sm">Club<select name="club_id" required defaultValue="" className="rounded-md border bg-background px-3 py-2"><option value="" disabled>Select club</option>{(clubs ?? []).map(club => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
+            <label className="flex flex-col gap-1 text-sm">Role<select name="role" required defaultValue="" className="rounded-md border bg-background px-3 py-2"><option value="" disabled>Select role</option><option value="treasurer">Treasurer — transaction management</option><option value="auditor">Auditor — read only</option><option value="viewer">Viewer — read only</option></select></label>
+            <p className="text-xs text-muted-foreground">Verify the member's identity and club appointment before assigning access. Assignments are audited. Role changes and removal are not yet available.</p>
+            <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Assign Member</button>
+          </form>
+        </details>}
+        {admin && membership && <p role="status" className="rounded-lg border p-3 text-sm">{membership === 'success' ? 'Membership assigned successfully.' : membership === 'duplicate' ? 'This account already has a membership in the selected club.' : membership === 'invalid' ? 'Enter a valid email, club and role.' : 'Assignment could not be completed. Verify the confirmed account and try again.'}</p>}
         <form action="/clubs" className="flex flex-wrap items-end gap-3">
           <label className="flex flex-1 flex-col gap-1 text-sm">Search clubs<input name="q" defaultValue={search} maxLength={100} type="search" placeholder="Club name or category" className="rounded-md border bg-background px-3 py-2" /></label>
           <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Search</button>
@@ -73,7 +85,7 @@ export default async function ClubsPage({ searchParams }: { searchParams: Promis
           })}
         </div>
         {!membershipError && !clubError && !visible.length && <p className="rounded-lg border p-8 text-center text-sm text-muted-foreground">No matching authorised clubs.</p>}
-        <p className="text-xs text-muted-foreground">Totals include only transactions visible under your existing permissions, reconcile confirmed historical club names, and exclude voided entries. Historical names remain unchanged in transaction records. Membership editing is not enabled in this release.</p>
+        <p className="text-xs text-muted-foreground">Totals include only transactions visible under your existing permissions, reconcile confirmed historical club names, and exclude voided entries. Historical names remain unchanged in transaction records. Membership role changes and removal are not enabled in this release.</p>
       </main>
     </AppShell>
   )
