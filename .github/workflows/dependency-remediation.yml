@@ -1,0 +1,30 @@
+name: Test dependency remediation
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit fix --package-lock-only --ignore-scripts
+        continue-on-error: true
+      - run: git diff -- package.json package-lock.json > dependency-remediation.patch
+      - name: Emit reviewable patch
+        run: |
+          echo PATCH_BEGIN
+          base64 -w 1000 dependency-remediation.patch
+          echo PATCH_END
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation
+          path: dependency-remediation.patch
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=critical
