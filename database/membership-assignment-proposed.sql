@@ -23,7 +23,11 @@ begin
     raise exception 'Invalid assignment' using errcode='22023';
   end if;
   select id into strict target_user from auth.users
-    where lower(email)=lower(btrim(p_email)) and email_confirmed_at is not null;
+    where lower(email)=lower(btrim(p_email)) and email_confirmed_at is not null
+      and lower(email) like '%@student.uniten.edu.my';
+  if exists (select 1 from public.members where user_id=target_user and role='admin') then
+    raise exception 'Administrator membership is managed separately' using errcode='22023';
+  end if;
   insert into public.members(user_id,club_id,role)
     values(target_user,p_club_id,p_role) returning id into membership_id;
   insert into public.audit_log(table_name,row_id,action,new_data,user_id)
